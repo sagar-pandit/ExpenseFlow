@@ -1,3 +1,4 @@
+using ExpenseFlow.Application.Claims;
 using ExpenseFlow.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,6 +13,9 @@ builder.Services.AddOpenApi();
 
 builder.Services.AddDbContext<ExpenseDbContext>(options => 
 options.UseSqlServer(builder.Configuration.GetConnectionString("ExpenseDb")));
+
+builder.Services.AddScoped<IClaimRepository, ClaimRepository>();
+builder.Services.AddScoped<ClaimService>();
 
 var app = builder.Build();
 
