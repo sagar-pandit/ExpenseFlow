@@ -4,9 +4,9 @@ public enum ClaimStatus { Submitted, Approved, Rejected }
 
 public class ExpenseClaim
 {
-    public Guid Id { get; }
-    public string EmployeeId { get; }
-    public decimal Amount { get; }
+    public Guid Id { get; private set;}
+    public string EmployeeId { get; private set;}
+    public decimal Amount { get; private set;}
     public ClaimStatus Status { get; private set; }
     public string? DecidedBy { get; private set; }
     public string? RejectionReason { get; private set; }
