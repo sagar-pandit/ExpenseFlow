@@ -9,6 +9,7 @@ public class ExpenseClaim
     public decimal Amount { get; }
     public ClaimStatus Status { get; private set; }
     public string? DecidedBy { get; private set; }
+    public string? RejectionReason { get; private set; }
 
     public ExpenseClaim(string employeeId, decimal amount)
     {
@@ -33,5 +34,21 @@ public class ExpenseClaim
 
         Status = ClaimStatus.Approved;
         DecidedBy = managerId;
+    }
+
+    public void Reject(string managerId, string reason)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(managerId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+
+        if (Status != ClaimStatus.Submitted)
+            throw new InvalidOperationException("Only submitted claims can be rejected.");
+
+        if (managerId == EmployeeId)
+            throw new InvalidOperationException("You cannot reject your own claim.");
+
+        Status = ClaimStatus.Rejected;
+        DecidedBy = managerId;
+        RejectionReason = reason;
     }
 }
