@@ -12,7 +12,17 @@ public class ClaimRepository(ExpenseDbContext db) : IClaimRepository
         await db.SaveChangesAsync(ct);
     }
 
-    public Task SaveAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
+    public async Task SaveAsync(CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new DomainException("This claim was changed by someone else. Reload and try again.");
+        }
+    }
 
     public Task<ExpenseClaim?> GetAsync(Guid id, CancellationToken ct) =>
         db.Claims.FirstOrDefaultAsync(c => c.Id == id, ct);

@@ -19,6 +19,7 @@ public class ExpenseDbContext(DbContextOptions<ExpenseDbContext> options) : DbCo
             claim.Property(c => c.DecidedBy).HasMaxLength(100);
             claim.Property(c => c.RejectionReason).HasMaxLength(500);
             claim.HasIndex(c => c.EmployeeId);
+            claim.Property<byte[]>("RowVersion").IsRowVersion();
         });
     }
 }
