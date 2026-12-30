@@ -45,9 +45,9 @@ public class ExpenseClaim
         ArgumentException.ThrowIfNullOrWhiteSpace(managerId);
 
         if (Status != ClaimStatus.Submitted)
-            throw new InvalidOperationException("Only submitted claims can be approved or rejected.");
+            throw new DomainException("Only submitted claims can be approved or rejected.");
 
         if (managerId == EmployeeId)
-            throw new InvalidOperationException("You cannot approve or reject your own claim.");
+            throw new DomainException("You cannot approve or reject your own claim.");
     }
 }
