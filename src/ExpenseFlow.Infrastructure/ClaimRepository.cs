@@ -12,13 +12,16 @@ public class ClaimRepository(ExpenseDbContext db) : IClaimRepository
         await db.SaveChangesAsync(ct);
     }
 
+    public Task SaveAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
+
     public Task<ExpenseClaim?> GetAsync(Guid id, CancellationToken ct) =>
         db.Claims.FirstOrDefaultAsync(c => c.Id == id, ct);
 
     public async Task<IReadOnlyList<ExpenseClaim>> ListAsync(int page, int pageSize, CancellationToken ct) =>
         await db.Claims
             .AsNoTracking()
-            .OrderBy(c => c.Id)
+            .OrderByDescending(c => c.SubmittedAt)
+            .ThenBy(c => c.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);

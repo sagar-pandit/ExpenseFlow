@@ -2,10 +2,18 @@ using ExpenseFlow.Domain;
 
 namespace ExpenseFlow.Application.Claims;
 
-public record ClaimDto(Guid Id, string EmployeeId, decimal Amount, string Status)
+public record ClaimDto(
+    Guid Id,
+    string EmployeeId,
+    decimal Amount,
+    string Status,
+    DateTimeOffset SubmittedAt,
+    string? DecidedBy,
+    string? RejectionReason)
 {
     public static ClaimDto From(ExpenseClaim claim) =>
-        new(claim.Id, claim.EmployeeId, claim.Amount, claim.Status.ToString());
+        new(claim.Id, claim.EmployeeId, claim.Amount, claim.Status.ToString(),
+            claim.SubmittedAt, claim.DecidedBy, claim.RejectionReason);
 }
 
 public class ClaimService(IClaimRepository repository)
@@ -27,5 +35,25 @@ public class ClaimService(IClaimRepository repository)
     {
         var claims = await repository.ListAsync(page, pageSize, ct);
         return claims.Select(ClaimDto.From).ToList();
+    }
+
+    public async Task<ClaimDto?> ApproveAsync(Guid id, string managerId, CancellationToken ct)
+    {
+        var claim = await repository.GetAsync(id, ct);
+        if (claim is null) return null;
+
+        claim.Approve(managerId);
+        await repository.SaveAsync(ct);
+        return ClaimDto.From(claim);
+    }
+
+    public async Task<ClaimDto?> RejectAsync(Guid id, string managerId, string reason, CancellationToken ct)
+    {
+        var claim = await repository.GetAsync(id, ct);
+        if (claim is null) return null;
+
+        claim.Reject(managerId, reason);
+        await repository.SaveAsync(ct);
+        return ClaimDto.From(claim);
     }
 }

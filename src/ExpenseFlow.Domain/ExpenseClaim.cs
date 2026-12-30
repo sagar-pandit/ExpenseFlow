@@ -7,6 +7,7 @@ public class ExpenseClaim
     public Guid Id { get; private set;}
     public string EmployeeId { get; private set;}
     public decimal Amount { get; private set;}
+    public DateTimeOffset SubmittedAt { get; private set; }
     public ClaimStatus Status { get; private set; }
     public string? DecidedBy { get; private set; }
     public string? RejectionReason { get; private set; }
@@ -19,6 +20,7 @@ public class ExpenseClaim
         Id = Guid.NewGuid();
         EmployeeId = employeeId;
         Amount = amount;
+        SubmittedAt = DateTimeOffset.UtcNow;
         Status = ClaimStatus.Submitted;
     }
 

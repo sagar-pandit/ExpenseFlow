@@ -21,7 +21,7 @@ public class ExpenseClaimTests
         var claim = new ExpenseClaim("emp-1", 500m);
         claim.Approve("mgr-1");
 
-        Assert.Throws<InvalidOperationException>(() => claim.Approve("mgr-2"));
+        Assert.Throws<DomainException>(() => claim.Approve("mgr-2"));
     }
 
     [Fact]
@@ -29,7 +29,7 @@ public class ExpenseClaimTests
     {
         var claim = new ExpenseClaim("emp-1", 500m);
 
-        Assert.Throws<InvalidOperationException>(() => claim.Approve("emp-1"));
+        Assert.Throws<DomainException>(() => claim.Approve("emp-1"));
     }
 
     [Theory]
@@ -58,7 +58,7 @@ public class ExpenseClaimTests
         var claim = new ExpenseClaim("emp-1", 500m);
         claim.Approve("mgr-1");
 
-        Assert.Throws<InvalidOperationException>(() => claim.Reject("mgr-2", "Too late"));
+        Assert.Throws<DomainException>(() => claim.Reject("mgr-2", "Too late"));
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public class ExpenseClaimTests
     {
         var claim = new ExpenseClaim("emp-1", 500m);
 
-        Assert.Throws<InvalidOperationException>(() => claim.Reject("emp-1", "Changed my mind"));
+        Assert.Throws<DomainException>(() => claim.Reject("emp-1", "Changed my mind"));
     }
 
     [Theory]

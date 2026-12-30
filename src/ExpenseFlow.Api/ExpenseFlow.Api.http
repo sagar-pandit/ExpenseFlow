@@ -1,16 +1,23 @@
 @host = http://localhost:5188
 
 ### Submit a claim
+# @name submit
 POST {{host}}/api/claims
 Content-Type: application/json
 
 { "employeeId": "emp-1", "amount": 1250.50 }
 
-### List claims
-GET {{host}}/api/claims?page=1&pageSize=20
-
-### Invalid amount
-POST {{host}}/api/claims
+### Approve it (send twice: 200, then 409)
+POST {{host}}/api/claims/{{submit.response.body.$.id}}/approve
 Content-Type: application/json
 
-{ "employeeId": "emp-1", "amount": -5 }
+{ "managerId": "mgr-1" }
+
+### Reject it (submit a new claim first)
+POST {{host}}/api/claims/{{submit.response.body.$.id}}/reject
+Content-Type: application/json
+
+{ "managerId": "mgr-1", "reason": "Receipt missing" }
+
+### List claims
+GET {{host}}/api/claims?page=1&pageSize=20
