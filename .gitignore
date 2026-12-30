@@ -480,3 +480,9 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Azurite
+__azurite_db*
+__blobstorage__/
+__queuestorage__/
+AzuriteConfig

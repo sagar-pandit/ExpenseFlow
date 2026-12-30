@@ -12,11 +12,31 @@ public class ClaimServiceTests
     public async Task Get_OnlyOwnerOrManagerSeesClaim(string userId, bool isManager, bool visible)
     {
         var claim = new ExpenseClaim("emp-1", 500m);
-        var service = new ClaimService(new FakeRepository(claim));
+        var service = new ClaimService(new FakeRepository(claim), new FakeOutbox());
 
         var result = await service.GetAsync(claim.Id, userId, isManager, CancellationToken.None);
 
         Assert.Equal(visible, result is not null);
+    }
+
+    [Fact]
+    public async Task Approve_AddsMessageToOutbox()
+    {
+        var claim = new ExpenseClaim("emp-1", 500m);
+        var outbox = new FakeOutbox();
+        var service = new ClaimService(new FakeRepository(claim), outbox);
+
+        await service.ApproveAsync(claim.Id, "mgr-1", CancellationToken.None);
+
+        var message = Assert.Single(outbox.Messages);
+        Assert.Equal(claim.Id, message.ClaimId);
+        Assert.Equal("Approved", message.Status);
+    }
+
+    private class FakeOutbox : IOutbox
+    {
+        public List<ClaimDecided> Messages { get; } = [];
+        public void Add(ClaimDecided message) => Messages.Add(message);
     }
 
     private class FakeRepository(ExpenseClaim claim) : IClaimRepository

@@ -16,7 +16,7 @@ public record ClaimDto(
             claim.SubmittedAt, claim.DecidedBy, claim.RejectionReason);
 }
 
-public class ClaimService(IClaimRepository repository)
+public class ClaimService(IClaimRepository repository, IOutbox outbox)
 {
     public async Task<ClaimDto> SubmitAsync(string employeeId, decimal amount, CancellationToken ct)
     {
@@ -47,6 +47,7 @@ public class ClaimService(IClaimRepository repository)
         if (claim is null) return null;
 
         claim.Approve(managerId);
+        outbox.Add(DecisionOf(claim));
         await repository.SaveAsync(ct);
         return ClaimDto.From(claim);
     }
@@ -57,7 +58,11 @@ public class ClaimService(IClaimRepository repository)
         if (claim is null) return null;
 
         claim.Reject(managerId, reason);
+        outbox.Add(DecisionOf(claim));
         await repository.SaveAsync(ct);
         return ClaimDto.From(claim);
     }
+
+    private static ClaimDecided DecisionOf(ExpenseClaim claim) =>
+    new(Guid.NewGuid(), claim.Id, claim.EmployeeId, claim.Status.ToString(), claim.DecidedBy!, DateTimeOffset.UtcNow);
 }

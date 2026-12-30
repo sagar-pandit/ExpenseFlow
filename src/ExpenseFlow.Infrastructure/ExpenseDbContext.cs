@@ -6,6 +6,7 @@ namespace ExpenseFlow.Infrastructure;
 public class ExpenseDbContext(DbContextOptions<ExpenseDbContext> options) : DbContext(options)
 {
     public DbSet<ExpenseClaim> Claims => Set<ExpenseClaim>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -20,6 +21,12 @@ public class ExpenseDbContext(DbContextOptions<ExpenseDbContext> options) : DbCo
             claim.Property(c => c.RejectionReason).HasMaxLength(500);
             claim.HasIndex(c => c.EmployeeId);
             claim.Property<byte[]>("RowVersion").IsRowVersion();
+        });
+
+        modelBuilder.Entity<OutboxMessage>(message =>
+        {
+            message.Property(m => m.Id).ValueGeneratedNever();
+            message.HasIndex(m => m.SentAt);
         });
     }
 }
