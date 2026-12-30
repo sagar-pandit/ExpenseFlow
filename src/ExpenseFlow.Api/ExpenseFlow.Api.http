@@ -1,23 +1,24 @@
 @host = http://localhost:5188
 
-### Submit a claim
+### 1. Submit as employee (201)
 # @name submit
 POST {{host}}/api/claims
+Authorization: Bearer {{$dotenv EMPLOYEE_TOKEN}}
 Content-Type: application/json
 
-{ "employeeId": "emp-1", "amount": 1250.50 }
+{ "amount": 1250.50 }
 
-### Approve it (send twice: 200, then 409)
+### 2. Approve as employee (403)
 POST {{host}}/api/claims/{{submit.response.body.$.id}}/approve
-Content-Type: application/json
+Authorization: Bearer {{$dotenv EMPLOYEE_TOKEN}}
 
-{ "managerId": "mgr-1" }
+### 3. Approve as manager (200, then 409)
+POST {{host}}/api/claims/{{submit.response.body.$.id}}/approve
+Authorization: Bearer {{$dotenv MANAGER_TOKEN}}
 
-### Reject it (submit a new claim first)
-POST {{host}}/api/claims/{{submit.response.body.$.id}}/reject
-Content-Type: application/json
+### 4. List without a token (401)
+GET {{host}}/api/claims
 
-{ "managerId": "mgr-1", "reason": "Receipt missing" }
-
-### List claims
+### 5. List as manager (200)
 GET {{host}}/api/claims?page=1&pageSize=20
+Authorization: Bearer {{$dotenv MANAGER_TOKEN}}
