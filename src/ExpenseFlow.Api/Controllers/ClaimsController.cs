@@ -15,6 +15,7 @@ public record RejectClaimRequest([Required, StringLength(500)] string Reason);
 public class ClaimsController(ClaimService service) : ControllerBase
 {
     private string UserId => User.Identity!.Name!;
+    private bool IsManager => User.IsInRole("Manager");
 
     [HttpPost]
     public async Task<ActionResult<ClaimDto>> Submit(SubmitClaimRequest request, CancellationToken ct)
@@ -26,7 +27,7 @@ public class ClaimsController(ClaimService service) : ControllerBase
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ClaimDto>> Get(Guid id, CancellationToken ct)
     {
-        var claim = await service.GetAsync(id, ct);
+        var claim = await service.GetAsync(id, UserId, IsManager, ct);
         return claim is null ? NotFound() : Ok(claim);
     }
 
@@ -35,7 +36,7 @@ public class ClaimsController(ClaimService service) : ControllerBase
         CancellationToken ct,
         [FromQuery, Range(1, 100_000)] int page = 1,
         [FromQuery, Range(1, 100)] int pageSize = 20) =>
-        Ok(await service.ListAsync(page, pageSize, ct));
+        Ok(await service.ListAsync(UserId, IsManager, page, pageSize, ct));
 
     [HttpPost("{id:guid}/approve")]
     [Authorize(Roles = "Manager")]

@@ -25,15 +25,19 @@ public class ClaimService(IClaimRepository repository)
         return ClaimDto.From(claim);
     }
 
-    public async Task<ClaimDto?> GetAsync(Guid id, CancellationToken ct)
+    public async Task<ClaimDto?> GetAsync(Guid id, string userId, bool isManager, CancellationToken ct)
     {
         var claim = await repository.GetAsync(id, ct);
-        return claim is null ? null : ClaimDto.From(claim);
+        if (claim is null || (!isManager && claim.EmployeeId != userId))
+            return null;
+
+        return ClaimDto.From(claim);
     }
 
-    public async Task<IReadOnlyList<ClaimDto>> ListAsync(int page, int pageSize, CancellationToken ct)
+    public async Task<IReadOnlyList<ClaimDto>> ListAsync(
+        string userId, bool isManager, int page, int pageSize, CancellationToken ct)
     {
-        var claims = await repository.ListAsync(page, pageSize, ct);
+        var claims = await repository.ListAsync(isManager ? null : userId, page, pageSize, ct);
         return claims.Select(ClaimDto.From).ToList();
     }
 
