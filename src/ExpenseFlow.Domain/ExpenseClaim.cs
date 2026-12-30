@@ -24,13 +24,7 @@ public class ExpenseClaim
 
     public void Approve(string managerId)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(managerId);
-
-        if (Status != ClaimStatus.Submitted)
-            throw new InvalidOperationException("Only submitted claims can be approved.");
-
-        if (managerId == EmployeeId)
-            throw new InvalidOperationException("You cannot approve your own claim.");
+        EnsureCanBeDecidedBy(managerId);
 
         Status = ClaimStatus.Approved;
         DecidedBy = managerId;
@@ -38,17 +32,22 @@ public class ExpenseClaim
 
     public void Reject(string managerId, string reason)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(managerId);
+        EnsureCanBeDecidedBy(managerId);
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
-
-        if (Status != ClaimStatus.Submitted)
-            throw new InvalidOperationException("Only submitted claims can be rejected.");
-
-        if (managerId == EmployeeId)
-            throw new InvalidOperationException("You cannot reject your own claim.");
 
         Status = ClaimStatus.Rejected;
         DecidedBy = managerId;
         RejectionReason = reason;
+    }
+
+    private void EnsureCanBeDecidedBy(string managerId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(managerId);
+
+        if (Status != ClaimStatus.Submitted)
+            throw new InvalidOperationException("Only submitted claims can be approved or rejected.");
+
+        if (managerId == EmployeeId)
+            throw new InvalidOperationException("You cannot approve or reject your own claim.");
     }
 }
