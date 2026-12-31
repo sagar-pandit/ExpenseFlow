@@ -27,6 +27,7 @@ public class ExpenseDbContext(DbContextOptions<ExpenseDbContext> options) : DbCo
         {
             message.Property(m => m.Id).ValueGeneratedNever();
             message.HasIndex(m => m.SentAt);
+            message.HasIndex(m => m.NextAttemptAt).HasFilter("[SentAt] IS NULL AND [FailedAt] IS NULL");
         });
     }
 }

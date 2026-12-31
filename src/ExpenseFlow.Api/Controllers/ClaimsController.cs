@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ExpenseFlow.Api.Controllers;
 
-public record SubmitClaimRequest([Range(0.01, 1_000_000)] decimal Amount);
+public record SubmitClaimRequest([Range(0.01, 1_000_000), MaxDecimalPlaces(2)] decimal Amount);
 
 public record RejectClaimRequest([Required, StringLength(500)] string Reason);
 

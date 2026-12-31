@@ -9,11 +9,12 @@ public record ClaimDto(
     string Status,
     DateTimeOffset SubmittedAt,
     string? DecidedBy,
+    DateTimeOffset? DecidedAt,
     string? RejectionReason)
 {
     public static ClaimDto From(ExpenseClaim claim) =>
         new(claim.Id, claim.EmployeeId, claim.Amount, claim.Status.ToString(),
-            claim.SubmittedAt, claim.DecidedBy, claim.RejectionReason);
+            claim.SubmittedAt, claim.DecidedBy, claim.DecidedAt, claim.RejectionReason);
 }
 
 public class ClaimService(IClaimRepository repository, IOutbox outbox)
@@ -68,5 +69,5 @@ public class ClaimService(IClaimRepository repository, IOutbox outbox)
     }
 
     private static ClaimDecided DecisionOf(ExpenseClaim claim) =>
-    new(Guid.NewGuid(), claim.Id, claim.EmployeeId, claim.Status.ToString(), claim.DecidedBy!, DateTimeOffset.UtcNow);
+    new(Guid.NewGuid(), claim.Id, claim.EmployeeId, claim.Status.ToString(), claim.DecidedBy!, claim.DecidedAt!.Value);
 }

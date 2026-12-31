@@ -9,6 +9,11 @@ public class OutboxMessage
     public string Payload { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? SentAt { get; set; }
+    public int Attempts { get; set; }
+    public DateTimeOffset NextAttemptAt { get; set; }
+
+    /// <summary>Set when sending has failed too often. The message is kept but no longer retried.</summary>
+    public DateTimeOffset? FailedAt { get; set; }
 }
 
 public class EfOutbox(ExpenseDbContext db) : IOutbox
@@ -18,6 +23,7 @@ public class EfOutbox(ExpenseDbContext db) : IOutbox
         {
             Id = message.MessageId,
             Payload = JsonSerializer.Serialize(message),
-            CreatedAt = message.DecidedAt
+            CreatedAt = message.DecidedAt,
+            NextAttemptAt = message.DecidedAt
         });
 }

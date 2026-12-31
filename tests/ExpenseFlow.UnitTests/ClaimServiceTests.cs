@@ -55,6 +55,20 @@ public class ClaimServiceTests
         var message = Assert.Single(outbox.Messages);
         Assert.Equal(claim.Id, message.ClaimId);
         Assert.Equal("Approved", message.Status);
+        Assert.Equal(claim.DecidedAt, message.DecidedAt);
+    }
+
+    [Fact]
+    public async Task UnknownClaim_ReturnsNullAndSendsNothing()
+    {
+        var outbox = new FakeOutbox();
+        var service = new ClaimService(new FakeRepository(new ExpenseClaim("emp-1", 500m)), outbox);
+        var unknown = Guid.NewGuid();
+
+        Assert.Null(await service.GetAsync(unknown, "mgr-1", true, CancellationToken.None));
+        Assert.Null(await service.ApproveAsync(unknown, "mgr-1", CancellationToken.None));
+        Assert.Null(await service.RejectAsync(unknown, "mgr-1", "Receipt missing", CancellationToken.None));
+        Assert.Empty(outbox.Messages);
     }
 
     private class FakeOutbox : IOutbox
@@ -66,7 +80,7 @@ public class ClaimServiceTests
     private class FakeRepository(ExpenseClaim claim) : IClaimRepository
     {
         public Task AddAsync(ExpenseClaim newClaim, CancellationToken ct) => Task.CompletedTask;
-        public Task<ExpenseClaim?> GetAsync(Guid id, CancellationToken ct) => Task.FromResult<ExpenseClaim?>(claim);
+        public Task<ExpenseClaim?> GetAsync(Guid id, CancellationToken ct) => Task.FromResult(claim.Id == id ? claim : null);
         public Task<IReadOnlyList<ExpenseClaim>> ListAllAsync(int page, int pageSize, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<ExpenseClaim>>([claim]);
         public Task<IReadOnlyList<ExpenseClaim>> ListByEmployeeAsync(string employeeId, int page, int pageSize, CancellationToken ct) =>

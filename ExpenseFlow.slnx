@@ -6,6 +6,7 @@
     <Project Path="src/ExpenseFlow.Infrastructure/ExpenseFlow.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/ExpenseFlow.IntegrationTests/ExpenseFlow.IntegrationTests.csproj" />
     <Project Path="tests/ExpenseFlow.UnitTests/ExpenseFlow.UnitTests.csproj" />
   </Folder>
 </Solution>
