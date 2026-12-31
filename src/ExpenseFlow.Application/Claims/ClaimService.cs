@@ -37,7 +37,11 @@ public class ClaimService(IClaimRepository repository, IOutbox outbox)
     public async Task<IReadOnlyList<ClaimDto>> ListAsync(
         string userId, bool isManager, int page, int pageSize, CancellationToken ct)
     {
-        var claims = await repository.ListAsync(isManager ? null : userId, page, pageSize, ct);
+        ArgumentException.ThrowIfNullOrWhiteSpace(userId);
+
+        var claims = isManager
+            ? await repository.ListAllAsync(page, pageSize, ct)
+            : await repository.ListByEmployeeAsync(userId, page, pageSize, ct);
         return claims.Select(ClaimDto.From).ToList();
     }
 

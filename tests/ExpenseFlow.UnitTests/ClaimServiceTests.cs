@@ -19,6 +19,30 @@ public class ClaimServiceTests
         Assert.Equal(visible, result is not null);
     }
 
+    [Theory]
+    [InlineData("emp-1", false, 1)]  // owner
+    [InlineData("emp-2", false, 0)]  // another employee
+    [InlineData("mgr-1", true, 1)]   // manager
+    public async Task List_EmployeesSeeOnlyTheirOwnClaims(string userId, bool isManager, int expected)
+    {
+        var service = new ClaimService(new FakeRepository(new ExpenseClaim("emp-1", 500m)), new FakeOutbox());
+
+        var result = await service.ListAsync(userId, isManager, 1, 20, CancellationToken.None);
+
+        Assert.Equal(expected, result.Count);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task List_WithoutUserId_Throws(string? userId)
+    {
+        var service = new ClaimService(new FakeRepository(new ExpenseClaim("emp-1", 500m)), new FakeOutbox());
+
+        await Assert.ThrowsAnyAsync<ArgumentException>(
+            () => service.ListAsync(userId!, false, 1, 20, CancellationToken.None));
+    }
+
     [Fact]
     public async Task Approve_AddsMessageToOutbox()
     {
@@ -43,8 +67,10 @@ public class ClaimServiceTests
     {
         public Task AddAsync(ExpenseClaim newClaim, CancellationToken ct) => Task.CompletedTask;
         public Task<ExpenseClaim?> GetAsync(Guid id, CancellationToken ct) => Task.FromResult<ExpenseClaim?>(claim);
-        public Task<IReadOnlyList<ExpenseClaim>> ListAsync(string? employeeId, int page, int pageSize, CancellationToken ct) =>
+        public Task<IReadOnlyList<ExpenseClaim>> ListAllAsync(int page, int pageSize, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<ExpenseClaim>>([claim]);
+        public Task<IReadOnlyList<ExpenseClaim>> ListByEmployeeAsync(string employeeId, int page, int pageSize, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<ExpenseClaim>>(claim.EmployeeId == employeeId ? [claim] : []);
         public Task SaveAsync(CancellationToken ct) => Task.CompletedTask;
     }
 }

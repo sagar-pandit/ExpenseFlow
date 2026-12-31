@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
 using ExpenseFlow.Application.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -14,7 +15,9 @@ public record RejectClaimRequest([Required, StringLength(500)] string Reason);
 [Route("api/claims")]
 public class ClaimsController(ClaimService service) : ControllerBase
 {
-    private string UserId => User.Identity!.Name!;
+    // The token's "sub" claim. The default authorization policy rejects tokens without one.
+    private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)
+        ?? throw new InvalidOperationException("The authenticated user has no subject claim.");
     private bool IsManager => User.IsInRole("Manager");
 
     [HttpPost]

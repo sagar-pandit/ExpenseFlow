@@ -1,6 +1,8 @@
+using System.Security.Claims;
 using ExpenseFlow.Application.Claims;
 using ExpenseFlow.Infrastructure;
 using ExpenseFlow.Api;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Azure.Storage.Queues;
 
@@ -22,7 +24,14 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 
 builder.Services.AddAuthentication("Bearer").AddJwtBearer();
-builder.Services.AddAuthorization();
+
+// Claims are owned by the token's "sub", which JwtBearer maps to NameIdentifier, so every user must have one.
+builder.Services.AddAuthorizationBuilder()
+    .SetDefaultPolicy(new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .RequireAssertion(context =>
+            !string.IsNullOrWhiteSpace(context.User.FindFirstValue(ClaimTypes.NameIdentifier)))
+        .Build());
 
 builder.Services.AddScoped<IOutbox, EfOutbox>();
 builder.Services.AddSingleton(_ => new QueueClient(

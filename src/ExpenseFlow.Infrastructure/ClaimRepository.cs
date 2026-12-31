@@ -27,19 +27,20 @@ public class ClaimRepository(ExpenseDbContext db) : IClaimRepository
     public Task<ExpenseClaim?> GetAsync(Guid id, CancellationToken ct) =>
         db.Claims.FirstOrDefaultAsync(c => c.Id == id, ct);
 
-    public async Task<IReadOnlyList<ExpenseClaim>> ListAsync(
-    string? employeeId, int page, int pageSize, CancellationToken ct)
-    {
-        var query = db.Claims.AsNoTracking();
+    public Task<IReadOnlyList<ExpenseClaim>> ListAllAsync(int page, int pageSize, CancellationToken ct) =>
+        ToPageAsync(db.Claims, page, pageSize, ct);
 
-        if (employeeId is not null)
-            query = query.Where(c => c.EmployeeId == employeeId);
+    public Task<IReadOnlyList<ExpenseClaim>> ListByEmployeeAsync(
+        string employeeId, int page, int pageSize, CancellationToken ct) =>
+        ToPageAsync(db.Claims.Where(c => c.EmployeeId == employeeId), page, pageSize, ct);
 
-        return await query
+    private static async Task<IReadOnlyList<ExpenseClaim>> ToPageAsync(
+        IQueryable<ExpenseClaim> query, int page, int pageSize, CancellationToken ct) =>
+        await query
+            .AsNoTracking()
             .OrderByDescending(c => c.SubmittedAt)
             .ThenBy(c => c.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);
-    }
 }
