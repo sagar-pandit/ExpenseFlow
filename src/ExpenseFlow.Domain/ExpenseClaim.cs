@@ -10,12 +10,15 @@ public class ExpenseClaim
     public DateTimeOffset SubmittedAt { get; private set; }
     public ClaimStatus Status { get; private set; }
     public string? DecidedBy { get; private set; }
+    public DateTimeOffset? DecidedAt { get; private set; }
     public string? RejectionReason { get; private set; }
 
     public ExpenseClaim(string employeeId, decimal amount)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(employeeId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
+        if (decimal.Round(amount, 2) != amount)
+            throw new ArgumentException("Amount can have at most two decimal places.", nameof(amount));
 
         Id = Guid.NewGuid();
         EmployeeId = employeeId;
@@ -30,6 +33,7 @@ public class ExpenseClaim
 
         Status = ClaimStatus.Approved;
         DecidedBy = managerId;
+        DecidedAt = DateTimeOffset.UtcNow;
     }
 
     public void Reject(string managerId, string reason)
@@ -39,6 +43,7 @@ public class ExpenseClaim
 
         Status = ClaimStatus.Rejected;
         DecidedBy = managerId;
+        DecidedAt = DateTimeOffset.UtcNow;
         RejectionReason = reason;
     }
 

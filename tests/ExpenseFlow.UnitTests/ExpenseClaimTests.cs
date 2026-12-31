@@ -13,6 +13,7 @@ public class ExpenseClaimTests
 
         Assert.Equal(ClaimStatus.Approved, claim.Status);
         Assert.Equal("mgr-1", claim.DecidedBy);
+        Assert.NotNull(claim.DecidedAt);
     }
 
     [Fact]
@@ -50,6 +51,13 @@ public class ExpenseClaimTests
         Assert.Equal(ClaimStatus.Rejected, claim.Status);
         Assert.Equal("mgr-1", claim.DecidedBy);
         Assert.Equal("Receipt missing", claim.RejectionReason);
+        Assert.NotNull(claim.DecidedAt);
+    }
+
+    [Fact]
+    public void Create_WithMoreThanTwoDecimals_Throws()
+    {
+        Assert.Throws<ArgumentException>(() => new ExpenseClaim("emp-1", 10.005m));
     }
 
     [Fact]
