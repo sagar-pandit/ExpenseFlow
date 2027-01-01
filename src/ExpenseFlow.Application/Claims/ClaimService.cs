@@ -7,7 +7,7 @@ public record ClaimDto(
     string EmployeeId,
     decimal Amount,
     string Status,
-    DateTimeOffset SubmittedAt,
+    DateTimeOffset? SubmittedAt,
     string? DecidedBy,
     DateTimeOffset? DecidedAt,
     string? RejectionReason)

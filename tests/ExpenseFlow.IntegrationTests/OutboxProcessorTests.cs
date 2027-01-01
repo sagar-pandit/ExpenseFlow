@@ -62,10 +62,11 @@ public class OutboxProcessorTests : TestDatabase
     }
 
     [Fact]
-    public async Task Publish_SetsMessageAsideAfterMaxAttempts()
+    public async Task Publish_SetsRefusedMessageAsideAfterMaxAttempts()
     {
         await AddAsync("bad");
         _sender.Failing = "bad";
+        _sender.Error = new MessageRejectedException("Too large.", new Exception());
 
         for (var i = 0; i < OutboxProcessor.MaxAttempts + 3; i++)
         {
@@ -78,6 +79,23 @@ public class OutboxProcessorTests : TestDatabase
         var message = await db.OutboxMessages.SingleAsync();
         Assert.NotNull(message.FailedAt);
         Assert.Null(message.SentAt);
+    }
+
+    [Fact]
+    public async Task Publish_AfterLongOutage_StillSendsMessage()
+    {
+        await AddAsync("a");
+        _sender.Failing = "a";
+        for (var i = 0; i < OutboxProcessor.MaxAttempts * 3; i++)
+        {
+            await PublishAsync();
+            _clock.Now += TimeSpan.FromHours(1);
+        }
+
+        _sender.Failing = null;
+        await PublishAsync();
+
+        Assert.Equal(["a"], _sender.Sent);
     }
 
     [Fact]
@@ -137,6 +155,7 @@ public class OutboxProcessorTests : TestDatabase
         public ConcurrentQueue<string> Sent { get; } = new();
         public int Calls => _calls;
         public string? Failing { get; set; }
+        public Exception Error { get; set; } = new InvalidOperationException("Queue unreachable.");
         public TimeSpan Delay { get; set; }
 
         public async Task SendAsync(string payload, CancellationToken ct)
@@ -144,7 +163,7 @@ public class OutboxProcessorTests : TestDatabase
             Interlocked.Increment(ref _calls);
             await Task.Delay(Delay, ct);
             if (payload == Failing)
-                throw new InvalidOperationException("Send failed.");
+                throw Error;
             Sent.Enqueue(payload);
         }
     }

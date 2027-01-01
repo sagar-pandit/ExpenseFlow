@@ -13,7 +13,7 @@ public class MigrationTests : TestDatabase
     }
 
     [Fact]
-    public async Task ExistingClaims_GetDecisionTimeAndPlausibleSubmissionDate()
+    public async Task ExistingClaims_GetDecisionTimeAndNoInventedSubmissionDate()
     {
         var decided = Guid.NewGuid();
         var submitted = Guid.NewGuid();
@@ -33,7 +33,7 @@ public class MigrationTests : TestDatabase
         var first = await db.Claims.SingleAsync(c => c.Id == decided);
         var second = await db.Claims.SingleAsync(c => c.Id == submitted);
         Assert.Equal(decidedAt, first.DecidedAt);
-        Assert.Equal(new DateTimeOffset(2026, 12, 29, 0, 0, 0, TimeSpan.Zero), first.SubmittedAt);
+        Assert.Null(first.SubmittedAt);
         Assert.Null(second.DecidedAt);
         Assert.Equal(submittedAt, second.SubmittedAt);
     }

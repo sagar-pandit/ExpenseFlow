@@ -63,7 +63,8 @@ dotnet test
 ```
 
 The integration tests create and drop their own databases on `(localdb)\ExpenseFlow`. To use another server, set
-`EXPENSEFLOW_TEST_SQL` to its connection string.
+`EXPENSEFLOW_TEST_SQL` to its connection string. LocalDB only runs on Windows, so on Linux and macOS you have to set it.
+GitHub Actions runs the tests on every pull request, using a SQL Server container.
 
 ## Decision messages
 
@@ -71,14 +72,45 @@ Decisions go to the `claim-decisions` queue through the `OutboxMessages` table.
 
 - **Duplicates:** a message can arrive more than once, so consumers must ignore a `MessageId` they have already handled.
 - **Order:** a message that is being retried can arrive after newer ones.
-- **Failures:** a message is retried with growing delays. After 10 attempts, about four hours, it is logged as an error,
-  gets a `FailedAt` date and is no longer sent.
+- **Outages:** if the queue can't be reached, messages are retried until it can, with delays growing to one hour. After
+  10 attempts, about four hours, each further failure is logged as an error.
+- **Refused messages:** if the queue refuses a message itself, for example because it is too large, the message gets a
+  `FailedAt` date after 10 attempts and is no longer sent.
+- **Expiry:** messages stay in the queue until a consumer deletes them.
 - **Cleanup:** sent messages are deleted after 30 days. Failed ones are kept.
 
-To send failed messages again once the cause is fixed:
+To send refused messages again once the cause is fixed:
 
 ```sql
 UPDATE OutboxMessages SET FailedAt = NULL, Attempts = 0, NextAttemptAt = SYSDATETIMEOFFSET() WHERE FailedAt IS NOT NULL;
+```
+
+## Upgrading a database that has claims from before `sub` was used
+
+Older claims store the username in `EmployeeId` and `DecidedBy`. If your identity provider's `sub` differs from the
+username, convert them before the new version goes live. Otherwise employees can't see their old claims, and managers
+could approve their own. Local `dotnet user-jwts` tokens use the same value for both, so local data needs nothing.
+
+After applying the migrations, fill the table below from your identity provider's user list and run this once:
+
+```sql
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+
+CREATE TABLE #UserIds (Username nvarchar(255) PRIMARY KEY, Sub nvarchar(255) NOT NULL);
+INSERT #UserIds VALUES (N'alice', N'<sub of alice>'), (N'mona', N'<sub of mona>');
+
+-- Stops without changing anything if a user is missing from the table.
+IF EXISTS (
+    SELECT 1 FROM Claims c CROSS APPLY (VALUES (c.EmployeeId), (c.DecidedBy)) used(UserId)
+    WHERE used.UserId IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM #UserIds u WHERE u.Username = used.UserId COLLATE DATABASE_DEFAULT))
+    THROW 50000, 'Some users in Claims are missing from #UserIds.', 1;
+
+UPDATE c SET EmployeeId = u.Sub FROM Claims c JOIN #UserIds u ON u.Username = c.EmployeeId COLLATE DATABASE_DEFAULT;
+UPDATE c SET DecidedBy = u.Sub FROM Claims c JOIN #UserIds u ON u.Username = c.DecidedBy COLLATE DATABASE_DEFAULT;
+
+COMMIT;
 ```
 
 ## Packages
