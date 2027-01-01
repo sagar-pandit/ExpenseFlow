@@ -62,19 +62,15 @@ public class OutboxProcessorTests : TestDatabase
     }
 
     [Fact]
-    public async Task Publish_SetsRefusedMessageAsideAfterMaxAttempts()
+    public async Task Publish_SetsRefusedMessageAsideAfterMaxRefusals()
     {
         await AddAsync("bad");
         _sender.Failing = "bad";
         _sender.Error = new MessageRejectedException("Too large.", new Exception());
 
-        for (var i = 0; i < OutboxProcessor.MaxAttempts + 3; i++)
-        {
-            await PublishAsync();
-            _clock.Now += TimeSpan.FromHours(1);
-        }
+        await PublishHourlyAsync(OutboxProcessor.MaxRefusals + 3);
 
-        Assert.Equal(OutboxProcessor.MaxAttempts, _sender.Calls);
+        Assert.Equal(OutboxProcessor.MaxRefusals, _sender.Calls);
         await using var db = NewContext();
         var message = await db.OutboxMessages.SingleAsync();
         Assert.NotNull(message.FailedAt);
@@ -86,16 +82,29 @@ public class OutboxProcessorTests : TestDatabase
     {
         await AddAsync("a");
         _sender.Failing = "a";
-        for (var i = 0; i < OutboxProcessor.MaxAttempts * 3; i++)
-        {
-            await PublishAsync();
-            _clock.Now += TimeSpan.FromHours(1);
-        }
+        await PublishHourlyAsync(OutboxProcessor.MaxRefusals * 3);
 
         _sender.Failing = null;
         await PublishAsync();
 
         Assert.Equal(["a"], _sender.Sent);
+    }
+
+    [Fact]
+    public async Task Publish_FailuresDuringOutage_DoNotCountAsRefusals()
+    {
+        await AddAsync("a");
+        _sender.Failing = "a";
+        await PublishHourlyAsync(OutboxProcessor.MaxRefusals + 5);
+
+        _sender.Error = new MessageRejectedException("Bad request.", new Exception());
+        await PublishHourlyAsync(OutboxProcessor.MaxRefusals - 1);
+        await using (var db = NewContext())
+            Assert.Null((await db.OutboxMessages.SingleAsync()).FailedAt);
+
+        await PublishHourlyAsync(1);
+        await using (var db = NewContext())
+            Assert.NotNull((await db.OutboxMessages.SingleAsync()).FailedAt);
     }
 
     [Fact]
@@ -127,6 +136,15 @@ public class OutboxProcessorTests : TestDatabase
     {
         await using var db = NewContext();
         await Processor(db).PublishAsync(default);
+    }
+
+    private async Task PublishHourlyAsync(int times)
+    {
+        for (var i = 0; i < times; i++)
+        {
+            await PublishAsync();
+            _clock.Now += TimeSpan.FromHours(1);
+        }
     }
 
     private async Task AddAsync(params string[] payloads)

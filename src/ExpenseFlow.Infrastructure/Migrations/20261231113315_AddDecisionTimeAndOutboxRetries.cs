@@ -39,8 +39,10 @@ namespace ExpenseFlow.Infrastructure.Migrations
 
             // EXEC here and below lets a plain "migrations script" run: it puts these statements in the same batch
             // as the AddColumns, and SQL Server would reject the new column names before the batch starts.
+            // A filtered index needs QUOTED_IDENTIFIER, which sqlcmd turns off by default.
             migrationBuilder.Sql("""
-                EXEC(N'CREATE INDEX [IX_OutboxMessages_NextAttemptAt] ON [OutboxMessages] ([NextAttemptAt])
+                EXEC(N'SET QUOTED_IDENTIFIER ON;
+                CREATE INDEX [IX_OutboxMessages_NextAttemptAt] ON [OutboxMessages] ([NextAttemptAt])
                 WHERE [SentAt] IS NULL AND [FailedAt] IS NULL');
                 """);
 

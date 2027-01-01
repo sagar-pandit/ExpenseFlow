@@ -48,7 +48,7 @@ dotnet user-jwts create --project src/ExpenseFlow.Api --name mona --role Manager
 To use `src/ExpenseFlow.Api/ExpenseFlow.Api.http`, save them in `src/ExpenseFlow.Api/.env` (ignored by git) as
 `EMPLOYEE_TOKEN` and `MANAGER_TOKEN`.
 
-Users are identified by the token's `sub` claim. Tokens without one get a 403.
+Users are identified by the token's `sub` claim. Tokens without one, or with spaces around it, get a 403.
 
 ## Add a migration
 
@@ -75,14 +75,16 @@ Decisions go to the `claim-decisions` queue through the `OutboxMessages` table.
 - **Outages:** if the queue can't be reached, messages are retried until it can, with delays growing to one hour. After
   10 attempts, about four hours, each further failure is logged as an error.
 - **Refused messages:** if the queue refuses a message itself, for example because it is too large, the message gets a
-  `FailedAt` date after 10 attempts and is no longer sent.
+  `FailedAt` date after 10 refusals and is no longer sent. Failures during an outage don't count.
 - **Expiry:** messages stay in the queue until a consumer deletes them.
 - **Cleanup:** sent messages are deleted after 30 days. Failed ones are kept.
 
 To send refused messages again once the cause is fixed:
 
 ```sql
-UPDATE OutboxMessages SET FailedAt = NULL, Attempts = 0, NextAttemptAt = SYSDATETIMEOFFSET() WHERE FailedAt IS NOT NULL;
+SET QUOTED_IDENTIFIER ON; -- Off by default in sqlcmd, but needed to update this table.
+UPDATE OutboxMessages SET FailedAt = NULL, Attempts = 0, Refusals = 0, NextAttemptAt = SYSDATETIMEOFFSET()
+WHERE FailedAt IS NOT NULL;
 ```
 
 ## Upgrading a database that has claims from before `sub` was used
@@ -91,9 +93,11 @@ Older claims store the username in `EmployeeId` and `DecidedBy`. If your identit
 username, convert them before the new version goes live. Otherwise employees can't see their old claims, and managers
 could approve their own. Local `dotnet user-jwts` tokens use the same value for both, so local data needs nothing.
 
-After applying the migrations, fill the table below from your identity provider's user list and run this once:
+Decisions already in the queue keep the old usernames, so let consumers handle those first. Then stop the old version,
+apply the migrations, fill the table below from your identity provider's user list and run this once:
 
 ```sql
+SET QUOTED_IDENTIFIER ON; -- Off by default in sqlcmd, but needed to update OutboxMessages.
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;
 
@@ -109,6 +113,11 @@ IF EXISTS (
 
 UPDATE c SET EmployeeId = u.Sub FROM Claims c JOIN #UserIds u ON u.Username = c.EmployeeId COLLATE DATABASE_DEFAULT;
 UPDATE c SET DecidedBy = u.Sub FROM Claims c JOIN #UserIds u ON u.Username = c.DecidedBy COLLATE DATABASE_DEFAULT;
+
+-- Decisions that haven't been sent yet contain the user IDs too.
+UPDATE m SET Payload = JSON_MODIFY(JSON_MODIFY(m.Payload, '$.EmployeeId', c.EmployeeId), '$.DecidedBy', c.DecidedBy)
+FROM OutboxMessages m JOIN Claims c ON c.Id = CAST(JSON_VALUE(m.Payload, '$.ClaimId') AS uniqueidentifier)
+WHERE m.SentAt IS NULL;
 
 COMMIT;
 ```
