@@ -37,14 +37,15 @@ namespace ExpenseFlow.Infrastructure.Migrations
                 type: "datetimeoffset",
                 nullable: true);
 
-            migrationBuilder.CreateIndex(
-                name: "IX_OutboxMessages_NextAttemptAt",
-                table: "OutboxMessages",
-                column: "NextAttemptAt",
-                filter: "[SentAt] IS NULL AND [FailedAt] IS NULL");
+            // EXEC here and below lets a plain "migrations script" run: it puts these statements in the same batch
+            // as the AddColumns, and SQL Server would reject the new column names before the batch starts.
+            migrationBuilder.Sql("""
+                EXEC(N'CREATE INDEX [IX_OutboxMessages_NextAttemptAt] ON [OutboxMessages] ([NextAttemptAt])
+                WHERE [SentAt] IS NULL AND [FailedAt] IS NULL');
+                """);
 
             // The outbox message was created at the moment of the decision. Claims decided before the outbox
-            // existed keep a null DecidedAt. EXEC lets this run in one batch with the AddColumn in a script.
+            // existed keep a null DecidedAt.
             migrationBuilder.Sql("""
                 EXEC(N'UPDATE c SET DecidedAt = m.CreatedAt
                 FROM Claims c

@@ -68,6 +68,26 @@ public class ClaimsApiTests : TestDatabase
     }
 
     [Fact]
+    public async Task List_UserIdsDifferingOnlyInCase_AreDifferentUsers()
+    {
+        await SubmittedClaimAsync("userA");
+
+        var claims = await Employee("USERa").GetFromJsonAsync<List<ClaimDto>>("/api/claims");
+
+        Assert.Empty(claims!);
+    }
+
+    [Fact]
+    public async Task LongestAllowedUserIds_CanSubmitAndDecide()
+    {
+        var id = await SubmittedClaimAsync(new string('e', 255)); // OpenID Connect limits sub to 255 characters.
+
+        var response = await Manager(new string('m', 255)).PostAsync($"/api/claims/{id}/approve", null);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Get_AnotherEmployeesOrUnknownClaim_Returns404()
     {
         var id = await SubmittedClaimAsync("emp-1");

@@ -7,7 +7,8 @@ public class ExpenseClaim
     public Guid Id { get; private set;}
     public string EmployeeId { get; private set;}
     public decimal Amount { get; private set;}
-    public DateTimeOffset SubmittedAt { get; private set; }
+    /// <summary>Always set for new claims. Null for claims made before submission dates were recorded.</summary>
+    public DateTimeOffset? SubmittedAt { get; private set; }
     public ClaimStatus Status { get; private set; }
     public string? DecidedBy { get; private set; }
     public DateTimeOffset? DecidedAt { get; private set; }

@@ -2,6 +2,9 @@ using ExpenseFlow.Infrastructure;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
+// Creating several databases at once can stall LocalDB long enough for connections to time out.
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
+
 namespace ExpenseFlow.IntegrationTests;
 
 /// <summary>A new, migrated SQL Server database for each test, dropped afterwards.</summary>
