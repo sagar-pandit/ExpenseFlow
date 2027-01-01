@@ -25,6 +25,8 @@ public class MigrationScriptTests : TestDatabase
         // Like sqlcmd, run each GO batch separately on one connection.
         await db.Database.OpenConnectionAsync();
         await using var command = db.Database.GetDbConnection().CreateCommand();
+        command.CommandText = "SET QUOTED_IDENTIFIER OFF"; // sqlcmd's default.
+        await command.ExecuteNonQueryAsync();
         foreach (var batch in Regex.Split(script, @"^GO\s*$", RegexOptions.Multiline))
         {
             if (string.IsNullOrWhiteSpace(batch)) continue;

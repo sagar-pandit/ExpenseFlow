@@ -55,6 +55,46 @@ public class ClaimsApiTests : TestDatabase
     }
 
     [Fact]
+    public async Task TokenWithNameIdButNoSubject_Returns403()
+    {
+        var response = await Client(("nameid", "1042")).GetAsync("/api/claims");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task TokenWithNameIdAndSubject_UsesSubject()
+    {
+        var response = await SubmitAsync(Client(("nameid", "1042"), ("sub", "emp-1")), 10m);
+
+        Assert.Equal("emp-1", (await response.Content.ReadFromJsonAsync<ClaimDto>())!.EmployeeId);
+    }
+
+    [Theory]
+    [InlineData("alice ")]
+    [InlineData(" alice")]
+    public async Task SubjectWithSpacesAroundIt_Returns403(string subject)
+    {
+        await SubmittedClaimAsync("alice");
+
+        var response = await Employee(subject).GetAsync("/api/claims");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("role")]
+    [InlineData("roles")]
+    public async Task ManagerRole_IsReadFromEitherClaimName(string claimType)
+    {
+        var id = await SubmittedClaimAsync("emp-1");
+
+        var response = await Client(("sub", "mgr-1"), (claimType, "Manager")).PostAsync($"/api/claims/{id}/approve", null);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
     public async Task List_EmployeeSeesOwnClaims_ManagerSeesAll()
     {
         await SubmittedClaimAsync("emp-1");
@@ -134,6 +174,21 @@ public class ClaimsApiTests : TestDatabase
         var id = await SubmittedClaimAsync("mgr-1");
 
         var response = await Manager("mgr-1").PostAsync($"/api/claims/{id}/approve", null);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("text/plain")]
+    [InlineData("text/html")]
+    [InlineData("application/xml")]
+    public async Task RuleViolation_WhenClientDoesNotAcceptJson_StillReturns409(string accept)
+    {
+        var id = await SubmittedClaimAsync("mgr-1");
+        var manager = Manager("mgr-1");
+        manager.DefaultRequestHeaders.Accept.ParseAdd(accept);
+
+        var response = await manager.PostAsync($"/api/claims/{id}/approve", null);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }

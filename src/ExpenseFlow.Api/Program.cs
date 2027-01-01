@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using ExpenseFlow.Application.Claims;
 using ExpenseFlow.Infrastructure;
 using ExpenseFlow.Api;
@@ -27,14 +26,13 @@ builder.Services.AddScoped<ClaimService>();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 
-builder.Services.AddAuthentication("Bearer").AddJwtBearer();
+builder.Services.AddAuthentication("Bearer").AddJwtBearer(UserId.KeepSubjectClaim);
 
-// Claims are owned by the token's "sub", which JwtBearer maps to NameIdentifier, so every user must have one.
+// Claims are owned by the token's "sub", so every user must have a usable one.
 builder.Services.AddAuthorizationBuilder()
     .SetDefaultPolicy(new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
-        .RequireAssertion(context =>
-            !string.IsNullOrWhiteSpace(context.User.FindFirstValue(ClaimTypes.NameIdentifier)))
+        .RequireAssertion(context => UserId.Find(context.User) is not null)
         .Build());
 
 builder.Services.AddScoped<IOutbox, EfOutbox>();
