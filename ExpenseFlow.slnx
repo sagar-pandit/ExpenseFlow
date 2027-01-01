@@ -3,6 +3,7 @@
     <Project Path="src/ExpenseFlow.Api/ExpenseFlow.Api.csproj" />
     <Project Path="src/ExpenseFlow.Application/ExpenseFlow.Application.csproj" />
     <Project Path="src/ExpenseFlow.Domain/ExpenseFlow.Domain.csproj" />
+    <Project Path="src/ExpenseFlow.Functions/ExpenseFlow.Functions.csproj" />
     <Project Path="src/ExpenseFlow.Infrastructure/ExpenseFlow.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">

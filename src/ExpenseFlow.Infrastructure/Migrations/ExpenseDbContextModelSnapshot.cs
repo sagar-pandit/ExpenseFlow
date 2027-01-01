@@ -69,6 +69,33 @@ namespace ExpenseFlow.Infrastructure.Migrations
                     b.ToTable("Claims");
                 });
 
+            modelBuilder.Entity("ExpenseFlow.Infrastructure.Notification", b =>
+                {
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClaimId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("EmployeeId")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("MessageId");
+
+                    b.ToTable("Notifications");
+                });
+
             modelBuilder.Entity("ExpenseFlow.Infrastructure.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")

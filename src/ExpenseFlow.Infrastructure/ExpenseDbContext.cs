@@ -11,6 +11,7 @@ public class ExpenseDbContext(DbContextOptions<ExpenseDbContext> options) : DbCo
 
     public DbSet<ExpenseClaim> Claims => Set<ExpenseClaim>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<Notification> Notifications => Set<Notification>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -32,6 +33,14 @@ public class ExpenseDbContext(DbContextOptions<ExpenseDbContext> options) : DbCo
             message.Property(m => m.Id).ValueGeneratedNever();
             message.HasIndex(m => m.SentAt);
             message.HasIndex(m => m.NextAttemptAt).HasFilter("[SentAt] IS NULL AND [FailedAt] IS NULL");
+        });
+
+        modelBuilder.Entity<Notification>(notification =>
+        {
+            notification.HasKey(n => n.MessageId);
+            notification.Property(n => n.MessageId).ValueGeneratedNever();
+            notification.Property(n => n.EmployeeId).HasMaxLength(UserIdLength).UseCollation(UserIdCollation);
+            notification.Property(n => n.Text).HasMaxLength(500);
         });
     }
 }
