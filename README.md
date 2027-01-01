@@ -1,7 +1,7 @@
 # ExpenseFlow
 
 An API for submitting expense claims and having managers approve or reject them. Each decision is also
-published to an Azure Storage queue.
+published to an Azure Storage queue, where an Azure Function picks it up and creates a notification for the employee.
 
 ## Run it locally
 
@@ -34,6 +34,24 @@ dotnet run --project src/ExpenseFlow.Api
 
 The app needs two connection strings, `ExpenseDb` and `Storage`, and won't start without them.
 `appsettings.Development.json` already points `Storage` at Azurite.
+
+### The Function
+
+This needs [Azure Functions Core Tools](https://learn.microsoft.com/azure/azure-functions/functions-run-local) v4.
+Create its settings file, which git ignores:
+
+```powershell
+Copy-Item src/ExpenseFlow.Functions/local.settings.sample.json src/ExpenseFlow.Functions/local.settings.json
+```
+
+With Azurite running, start it in a second terminal:
+
+```powershell
+cd src/ExpenseFlow.Functions
+func start
+```
+
+Approve or reject a claim, and a row appears in the `Notifications` table a few seconds later.
 
 ### Test tokens
 
@@ -71,6 +89,9 @@ GitHub Actions runs the tests on every pull request, using a SQL Server containe
 Decisions go to the `claim-decisions` queue through the `OutboxMessages` table.
 
 - **Duplicates:** a message can arrive more than once, so consumers must ignore a `MessageId` they have already handled.
+  The Function uses it as the primary key of `Notifications`, so each decision creates only one notification.
+- **Failed processing:** the Function tries a message 10 times, 5 minutes apart. Then it goes to the
+  `claim-decisions-poison` queue, which nothing reads, so check it for messages.
 - **Order:** a message that is being retried can arrive after newer ones.
 - **Outages:** if the queue can't be reached, messages are retried until it can, with delays growing to one hour. After
   10 attempts, about four hours, each further failure is logged as an error.
@@ -93,8 +114,9 @@ Older claims store the username in `EmployeeId` and `DecidedBy`. If your identit
 username, convert them before the new version goes live. Otherwise employees can't see their old claims, and managers
 could approve their own. Local `dotnet user-jwts` tokens use the same value for both, so local data needs nothing.
 
-Decisions already in the queue keep the old usernames, so let consumers handle those first. Then stop the old version,
-apply the migrations, fill the table below from your identity provider's user list and run this once:
+Decisions already in the queue keep the old usernames, so they must be handled before the conversion. Stop the old
+version, apply the migrations and run the Function until the queue is empty. Then fill the table below from your
+identity provider's user list and run this once:
 
 ```sql
 SET QUOTED_IDENTIFIER ON; -- Off by default in sqlcmd, but needed to update OutboxMessages.
@@ -113,6 +135,7 @@ IF EXISTS (
 
 UPDATE c SET EmployeeId = u.Sub FROM Claims c JOIN #UserIds u ON u.Username = c.EmployeeId COLLATE DATABASE_DEFAULT;
 UPDATE c SET DecidedBy = u.Sub FROM Claims c JOIN #UserIds u ON u.Username = c.DecidedBy COLLATE DATABASE_DEFAULT;
+UPDATE n SET EmployeeId = c.EmployeeId FROM Notifications n JOIN Claims c ON c.Id = n.ClaimId;
 
 -- Decisions that haven't been sent yet contain the user IDs too.
 UPDATE m SET Payload = JSON_MODIFY(JSON_MODIFY(m.Payload, '$.EmployeeId', c.EmployeeId), '$.DecidedBy', c.DecidedBy)

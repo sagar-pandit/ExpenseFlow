@@ -30,7 +30,7 @@ public class ReadmeSqlTests : TestDatabase
     }
 
     [Fact]
-    public async Task ConvertUserIds_UpdatesClaimsAndUnsentMessages()
+    public async Task ConvertUserIds_UpdatesClaimsNotificationsAndUnsentMessages()
     {
         var sentId = await AddDecidedClaimAsync(sent: true);
         var unsentId = await AddDecidedClaimAsync(sent: false);
@@ -43,6 +43,8 @@ public class ReadmeSqlTests : TestDatabase
             Assert.Equal("<sub of alice>", claim.EmployeeId);
             Assert.Equal("<sub of mona>", claim.DecidedBy);
         });
+
+        Assert.Equal("<sub of alice>", (await db.Notifications.SingleAsync()).EmployeeId);
 
         var unsent = await MessageAsync(db, unsentId);
         Assert.Equal("<sub of alice>", unsent.EmployeeId);
@@ -64,7 +66,10 @@ public class ReadmeSqlTests : TestDatabase
         new EfOutbox(db).Add(new ClaimDecided(
             messageId, claim.Id, claim.EmployeeId, claim.Status.ToString(), claim.DecidedBy!, claim.DecidedAt!.Value));
         if (sent)
+        {
             db.OutboxMessages.Local.Single().SentAt = DateTimeOffset.UtcNow;
+            db.Notifications.Add(new Notification { MessageId = messageId, ClaimId = claim.Id, EmployeeId = claim.EmployeeId });
+        }
         await db.SaveChangesAsync();
         return messageId;
     }
